@@ -48,8 +48,16 @@ export function classNames(...names) {
 export function indent(html, spaces = 0) {
   if (!spaces) return html;
   const pad = " ".repeat(spaces);
+  let inPre = false;
   return String(html)
     .split("\n")
-    .map((line) => (line.trim() ? pad + line : line))
+    .map((line) => {
+      const out = !inPre && line.trim() ? pad + line : line;
+      const opens = (line.match(/<pre[\s>]/g) || []).length;
+      const closes = (line.match(/<\/pre>/g) || []).length;
+      if (opens > closes) inPre = true;
+      else if (closes > opens) inPre = false;
+      return out;
+    })
     .join("\n");
 }

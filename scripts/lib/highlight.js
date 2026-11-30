@@ -58,7 +58,7 @@ function rulesFor(lang) {
     ["keyword", new RegExp(`\\b(?:${words.join("|")})\\b`, "y")],
     ["fn", /\b[A-Za-z_$][\w$]*(?=\s*\()/y],
     ["type", /\b[A-Z][\w$]*\b/y],
-    ["punct", /[{}()[\];,.:?!<>=+\-*/%&|^~]+/y],
+    ["punct", /(?:[{}()[\];,.:?!=+\-*/%|^~]|&(?:lt|gt|amp);)+/y],
   ];
 }
 
@@ -97,8 +97,11 @@ export function highlight(escapedCode, lang) {
     }
 
     if (!matched) {
-      out += escapedCode[i];
-      i += 1;
+      const entity = /&(?:#\d+|\w+);/y;
+      entity.lastIndex = i;
+      const piece = entity.exec(escapedCode)?.[0] || escapedCode[i];
+      out += piece;
+      i += piece.length;
     }
   }
 
