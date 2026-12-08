@@ -7,6 +7,7 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const CHARGE_ID = /^pix_char_[A-Za-z0-9]{8,64}$/;
 const EXPIRES_IN_SECONDS = 60 * 30;
 const BUYER_TTL_SECONDS = 60 * 60 * 24 * 7;
+const LEAD_TTL_SECONDS = 60 * 60 * 24 * 30;
 
 function clean(value, max) {
   return typeof value === "string" ? value.trim().slice(0, max) : "";
@@ -29,6 +30,14 @@ function randomRef() {
 function qrImage(value) {
   if (typeof value !== "string" || !value) return "";
   return value.startsWith("data:") ? value : `data:image/png;base64,${value}`;
+}
+
+async function saveLead(lead) {
+  try {
+    await redis.set(`guia:lead:${lead.ref}`, JSON.stringify({ ...lead, at: new Date().toISOString() }), LEAD_TTL_SECONDS);
+  } catch (err) {
+    console.error("[guia/pix] lead not saved", lead.email, err);
+  }
 }
 
 async function create(req, res) {
@@ -54,7 +63,21 @@ async function create(req, res) {
     metadata: { product: "guia-nomade-digital", ref, name, email, ...fields },
   };
 
-  const charge = await createPix(request);
+  let charge;
+  try {
+    charge = await createPix(request);
+  } catch (err) {
+    console.error("[guia/pix]", err);
+    await saveLead({ ref, name, email, error: err?.message, ...fields });
+    await alertOwner(`lead:${email}`, `${name} não conseguiu gerar o PIX`, err, [
+      `Cliente: ${name} <${email}>`,
+      `Ref: ${ref}`,
+      `Origem: ${fields.utm_source || fields.source || fields.referrer || "?"}`,
+      "",
+      "Responda para o cliente com o link do guia ou um PIX manual.",
+    ]);
+    return json(res, 502, { error: "Não consegui gerar o PIX agora. Tente de novo em instantes." });
+  }
 
   await redis.set(`guia:pix:${charge.id}`, JSON.stringify({ name, email, ref }), BUYER_TTL_SECONDS);
 

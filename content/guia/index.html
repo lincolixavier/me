@@ -679,7 +679,12 @@ footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px}
     var err = document.getElementById('pay-err');
     var submit = form.querySelector('button[type=submit]');
     var source = 'other', charge = null, poll = null, tick = null;
-    var STORE = 'guia_pix';
+    var STORE = 'guia_pix', BUYER = 'guia_buyer';
+
+    try {
+      var buyer = JSON.parse(localStorage.getItem(BUYER) || 'null');
+      if (buyer) { form.elements.name.value = buyer.name || ''; form.elements.email.value = buyer.email || ''; }
+    } catch (e) {}
 
     try { charge = JSON.parse(sessionStorage.getItem(STORE)); } catch (e) {}
     if (charge && new Date(charge.expiresAt) < new Date()) charge = null;
@@ -739,6 +744,7 @@ footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px}
       var name = form.elements.name.value.trim(), email = form.elements.email.value.trim();
       if (name.length < 2) return fail('Informe seu nome.', 'name');
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return fail('Confira o e-mail.', 'email');
+      try { localStorage.setItem(BUYER, JSON.stringify({ name: name, email: email })); } catch (e) {}
       submit.disabled = true; submit.textContent = 'Gerando PIX...';
       var body = { name: name, email: email, src: source };
       forward.forEach(function (v, k) { body[k] = v; });
