@@ -1,6 +1,6 @@
 import { redis, isConfigured as redisConfigured, withinRateLimit, clientIp, json } from "../_redis.js";
 import { isConfigured, createPix, checkPix } from "./_abacatepay.js";
-import { fulfill, PRICE_CENTS } from "./_fulfill.js";
+import { fulfill, alertOwner, PRICE_CENTS } from "./_fulfill.js";
 import { attribution, utm } from "./_attribution.js";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -83,6 +83,10 @@ async function status(req, res) {
     await fulfill({ id, email: buyer.email, name: buyer.name, amount: PRICE_CENTS, method: "PIX" });
   } catch (err) {
     console.error("[guia/pix] delivery failed", id, err);
+    await alertOwner(`delivery:${id}`, "PIX pago mas o guia não foi entregue", err, [
+      `Pagamento: ${id}`,
+      `Cliente: ${buyer.name} <${buyer.email}>`,
+    ]);
   }
   return json(res, 200, { status: "PAID", ref: buyer.ref });
 }
@@ -94,6 +98,7 @@ export default async function handler(req, res) {
   }
 
   if (!isConfigured() || !redisConfigured() || !process.env.RESEND_API_KEY) {
+    await alertOwner("config", "pagamento desligado por falta de configuração", "variável de ambiente ausente");
     return json(res, 503, { error: "Pagamento indisponível agora." });
   }
 
@@ -101,6 +106,7 @@ export default async function handler(req, res) {
     return req.method === "POST" ? await create(req, res) : await status(req, res);
   } catch (err) {
     console.error("[guia/pix]", err);
+    await alertOwner(`pix-${req.method}`, req.method === "POST" ? "PIX não está sendo gerado" : "falha ao consultar PIX", err);
     return json(res, 502, { error: "Não consegui gerar o PIX agora. Tente de novo em instantes." });
   }
 }

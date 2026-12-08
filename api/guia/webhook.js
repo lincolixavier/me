@@ -1,6 +1,6 @@
 import { redis, isConfigured, json } from "../_redis.js";
 import { verifySignature, secretMatches } from "./_abacatepay.js";
-import { fulfill } from "./_fulfill.js";
+import { fulfill, alertOwner } from "./_fulfill.js";
 
 // Vercel only parses the body when req.body is read, so the raw stream stays intact for the HMAC.
 async function readRaw(req) {
@@ -69,6 +69,9 @@ export default async function handler(req, res) {
 
   if (!process.env.RESEND_API_KEY || !isConfigured()) {
     console.error("[guia/webhook] delivery is not configured", event.id);
+    await alertOwner("config", "venda chegou mas entrega não está configurada", "variável de ambiente ausente", [
+      `Evento: ${event.id}`,
+    ]);
     return json(res, 503, { error: "delivery is not configured" });
   }
 
@@ -84,6 +87,10 @@ export default async function handler(req, res) {
     return json(res, 200, { ok: true, result });
   } catch (err) {
     console.error("[guia/webhook] delivery failed", sale.id, err);
+    await alertOwner(`delivery:${sale.id}`, "venda paga mas o guia não foi entregue", err, [
+      `Pagamento: ${sale.id}`,
+      `Cliente: ${sale.name || "?"} <${sale.email || "sem e-mail"}>`,
+    ]);
     return json(res, 502, { error: "delivery failed" });
   }
 }

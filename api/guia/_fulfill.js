@@ -59,6 +59,21 @@ export async function notifyOwner(subject, lines) {
   }
 }
 
+const ALERT_TTL_SECONDS = 60 * 30;
+
+export async function alertOwner(key, subject, err, lines = []) {
+  try {
+    if (!(await redis.claim(`guia:alert:${key}`, "1", ALERT_TTL_SECONDS))) return;
+  } catch {}
+  await notifyOwner(`ALERTA guia: ${subject}`, [
+    ...lines,
+    `Erro: ${err?.message || err || "?"}`,
+    `Quando: ${new Date().toISOString()}`,
+    "",
+    "Próximo alerta deste tipo só em 30 minutos.",
+  ]);
+}
+
 export async function fulfill({ id, email, name, amount, method, devMode }) {
   const claimKey = `guia:paid:${id}`;
   if (!(await redis.claim(claimKey, "1", CLAIM_TTL_SECONDS))) return "duplicate";

@@ -2,6 +2,7 @@ import { withinRateLimit, clientIp } from "../_redis.js";
 import { siteUrl } from "../_email.js";
 import { isConfigured, createCheckout } from "./_abacatepay.js";
 import { attribution } from "./_attribution.js";
+import { alertOwner } from "./_fulfill.js";
 
 const FALLBACK = "/guia/?checkout=erro#oferta";
 
@@ -38,6 +39,7 @@ export default async function handler(req, res) {
     return redirect(res, checkout.url);
   } catch (err) {
     console.error("[guia/checkout]", err);
+    await alertOwner("checkout", "checkout não está sendo criado", err);
     return redirect(res, FALLBACK);
   }
 }
